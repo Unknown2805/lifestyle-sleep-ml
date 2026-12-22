@@ -1,12 +1,3 @@
-"""Lelap — versi Streamlit dengan tampilan yang sama dengan versi Flask.
-
-Tampilan diambil langsung dari frontend/index.html (file yang disajikan backend/app.py),
-sehingga cukup satu file yang diubah untuk kedua versi. Permintaan /api/* dari halaman
-tersebut dijawab oleh Python lewat komponen Streamlit, memakai `predict_profile` yang
-sama dengan REST API Flask.
-
-Jalankan lokal :  streamlit run streamlit_app.py
-"""
 import importlib.util
 import json
 import sys
