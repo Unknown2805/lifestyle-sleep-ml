@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Artefak training
+backend/catboost_info/
+
+# Lingkungan lokal
+.env
+.DS_Store
+
+# Cadangan model otomatis (dibuat streamlit_app.py bila model tidak cocok dengan versi library)
+backend/models/*.bak
+
+# Folder otomatis dari ekstensi VS Code (GitHub Copilot app modernization)
+.github/modernize/

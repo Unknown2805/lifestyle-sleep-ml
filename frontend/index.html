@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lelap — Prediksi Kualitas Tidur & Kesiapan Fokus</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 400: '#38bdf8', 500: '#0ea5e9', 600: '#0284c7' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    .glass {
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    input[type="range"] {
+      accent-color: #0ea5e9;
+    }
+    input[type="range"].out-of-range {
+      accent-color: #f59e0b;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-300">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Header -->
+    <header class="glass bg-white/65 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700/60 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-sm">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex h-3 w-3 rounded-full bg-sky-500 animate-pulse"></span>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Lelap</h1>
+        </div>
+        <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+          Prediksi Kualitas Tidur &amp; Indeks Kesiapan Fokus Harian (Simulasi <em>What-If</em>)
+        </p>
+      </div>
+      <div class="flex items-center gap-3 flex-wrap">
+        <span id="statusBadge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+          <span id="statusDot" class="h-2 w-2 rounded-full bg-amber-500"></span>
+          <span id="statusText">Mode Simulasi Lokal</span>
+        </span>
+        <button id="themeToggle" type="button" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300/80 dark:hover:bg-slate-700 transition">
+          Mode Terang
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Grid -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Left: Control Panel -->
+      <section class="lg:col-span-5 glass bg-white/65 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700/60 rounded-2xl p-5 space-y-4 shadow-sm">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <h2 class="text-base font-semibold">Parameter Gaya Hidup</h2>
+          <div class="flex items-center gap-2">
+            <button id="lockBaselineBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-600 hover:bg-sky-500 text-white transition">
+              Kunci Kondisi Awal
+            </button>
+            <button id="resetBaselineBtn" type="button" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300/80 dark:hover:bg-slate-700 transition">
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- Lock to dataset range toggle -->
+        <div class="flex items-center justify-between gap-3 rounded-xl bg-slate-200/50 dark:bg-slate-800/55 border border-slate-300/60 dark:border-slate-700/60 px-3 py-2 text-xs">
+          <div>
+            <p class="font-medium text-slate-800 dark:text-slate-200">Batas rentang data latih</p>
+            <p id="rangeModeHint" class="text-[11px] text-slate-500 dark:text-slate-400">Slider dikunci ke rentang asli dataset (n=109).</p>
+          </div>
+          <label class="inline-flex items-center cursor-pointer shrink-0">
+            <input id="lockRangeToggle" type="checkbox" checked class="sr-only peer" />
+            <div class="relative w-10 h-5 bg-slate-400/60 rounded-full peer dark:bg-slate-700 peer-checked:bg-sky-500 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></div>
+          </label>
+        </div>
+
+        <!-- Dynamic Warning Banner (out-of-range / unseen occupation / BP sanity) -->
+        <div id="rangeWarningBox" class="hidden rounded-xl bg-amber-500/10 border border-amber-500/35 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-200 space-y-1">
+          <p class="font-semibold">Peringatan rentang / distribusi data</p>
+          <ul id="rangeWarningList" class="list-disc list-inside space-y-0.5 text-[11px]"></ul>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-sm">
+          <div>
+            <label for="gender" class="block text-xs text-slate-600 dark:text-slate-400 mb-1">Gender</label>
+            <select id="gender" class="w-full rounded-xl bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm">
+              <option value="Male">Male (n=56)</option>
+              <option value="Female">Female (n=53)</option>
+            </select>
+          </div>
+          <div>
+            <label for="bmi" class="block text-xs text-slate-600 dark:text-slate-400 mb-1">BMI Category</label>
+            <select id="bmi" class="w-full rounded-xl bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm">
+              <option value="Normal">Normal (n=60)</option>
+              <option value="Overweight">Overweight (n=42)</option>
+              <option value="Obese">Obese (n=7)</option>
+            </select>
+            <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1"><em>Normal Weight</em> digabung ke <em>Normal</em> saat cleaning.</p>
+          </div>
+          <div class="col-span-2">
+            <label for="occupation" class="block text-xs text-slate-600 dark:text-slate-400 mb-1">Occupation (11 kategori lengkap dataset)</label>
+            <select id="occupation" class="w-full rounded-xl bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm">
+              <option value="Accountant">Accountant (n=10)</option>
+              <option value="Doctor">Doctor (n=21)</option>
+              <option value="Engineer">Engineer (n=19)</option>
+              <option value="Lawyer">Lawyer (n=12)</option>
+              <option value="Manager">Manager (n=1, tidak ada di data latih)</option>
+              <option value="Nurse">Nurse (n=21)</option>
+              <option value="Sales Representative">Sales Representative (n=1, sampel kecil)</option>
+              <option value="Salesperson">Salesperson (n=7)</option>
+              <option value="Scientist">Scientist (n=2, sampel kecil)</option>
+              <option value="Software Engineer" selected>Software Engineer (n=3, sampel kecil)</option>
+              <option value="Teacher">Teacher (n=12)</option>
+            </select>
+            <p id="occHint" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1"></p>
+          </div>
+        </div>
+
+        <!-- Sliders -->
+        <div class="space-y-4 text-sm">
+          <div>
+            <div class="flex justify-between items-baseline mb-1">
+              <label for="sleepDuration" class="text-slate-700 dark:text-slate-300">Durasi Tidur (jam)</label>
+              <div class="flex items-center gap-2">
+                <span class="text-[10px] text-slate-500 dark:text-slate-400">data: 5.8–8.5</span>
+                <span id="valSleepDuration" class="font-semibold text-sky-600 dark:text-sky-400 tabular-nums">6.8</span>
+              </div>
+            </div>
+            <input id="sleepDuration" type="range" min="5.8" max="8.5" step="0.1" value="6.8" class="w-full" />
+            <p id="warnSleepDuration" class="hidden text-[11px] text-amber-600 dark:text-amber-300 mt-0.5"></p>
+          </div>
+
+          <div>
+            <div class="flex justify-between items-baseline mb-1">
+              <label for="stress" class="text-slate-700 dark:text-slate-300">Level Stres (1–10)</label>
+              <div class="flex items-center gap-2">
+                <span class="text-[10px] text-slate-500 dark:text-slate-400">data: 3–8</span>
+                <span id="valStress" class="font-semibold text-sky-600 dark:text-sky-400 tabular-nums">6</span>
+              </div>
+            </div>
+            <input id="stress" type="range" min="3" max="8" step="1" value="6" class="w-full" />
+            <p id="warnStress" class="hidden text-[11px] text-amber-600 dark:text-amber-300 mt-0.5"></p>
+          </div>
+
+          <div>
+            <div class="flex justify-between items-baseline mb-1">
+              <label for="activity" class="text-slate-700 dark:text-slate-300">Aktivitas Fisik (menit/hari)</label>
+              <div class="flex items-center gap-2">
+                <span class="text-[10px] text-slate-500 dark:text-slate-400">data: 30–90</span>
+                <span id="valActivity" class="font-semibold text-sky-600 dark:text-sky-400 tabular-nums">45</span>
+              </div>
+            </div>
+            <input id="activity" type="range" min="30" max="90" step="5" value="45" class="w-full" />
+            <p id="warnActivity" class="hidden text-[11px] text-amber-600 dark:text-amber-300 mt-0.5"></p>
+          </div>
+
+          <div>
+            <div class="flex justify-between items-baseline mb-1">
+              <label for="steps" class="text-slate-700 dark:text-slate-300">Langkah Harian</label>
+              <div class="flex items-center gap-2">
+                <span class="text-[10px] text-slate-500 dark:text-slate-400">data: 3000–10000</span>
+                <span id="valSteps" class="font-semibold text-sky-600 dark:text-sky-400 tabular-nums">6000</span>
+              </div>
+            </div>
+            <input id="steps" type="range" min="3000" max="10000" step="100" value="6000" class="w-full" />
+            <p id="warnSteps" class="hidden text-[11px] text-amber-600 dark:text-amber-300 mt-0.5"></p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <div class="flex justify-between items-baseline mb-1 text-xs">
+                <label for="age">Usia</label>
+                <span class="text-[10px] text-slate-500 dark:text-slate-400">27–59</span>
+                <span id="valAge" class="font-semibold text-sky-600 dark:text-sky-400 tabular-nums">35</span>
+              </div>
+              <input id="age" type="range" min="27" max="59" step="1" value="35" class="w-full" />
+              <p id="warnAge" class="hidden text-[10px] text-amber-600 dark:text-amber-300 mt-0.5"></p>
+            </div>
+            <div>
+              <div class="flex justify-between items-baseline mb-1 text-xs">
+                <label for="heartRate">Detak Jantung</label>
+                <span class="text-[10px] text-slate-500 dark:text-slate-400">65–86</span>
+                <span id="valHeartRate" class="font-semibold text-sky-600 dark:text-sky-400 tabular-nums">72</span>
+              </div>
+              <input id="heartRate" type="range" min="65" max="86" step="1" value="72" class="w-full" />
+              <p id="warnHeartRate" class="hidden text-[10px] text-amber-600 dark:text-amber-300 mt-0.5"></p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <div class="flex justify-between items-baseline mb-1 text-xs">
+                <label for="systolic">Systolic (mmHg)</label>
+                <span class="text-[10px] text-slate-500 dark:text-slate-400">115–142</span>
+                <span id="valSystolic" class="font-semibold text-sky-600 dark:text-sky-400 tabular-nums">125</span>
+              </div>
+              <input id="systolic" type="range" min="115" max="142" step="1" value="125" class="w-full" />
+              <p id="warnSystolic" class="hidden text-[10px] text-amber-600 dark:text-amber-300 mt-0.5"></p>
+            </div>
+            <div>
+              <div class="flex justify-between items-baseline mb-1 text-xs">
+                <label for="diastolic">Diastolic (mmHg)</label>
+                <span class="text-[10px] text-slate-500 dark:text-slate-400">75–95</span>
+                <span id="valDiastolic" class="font-semibold text-sky-600 dark:text-sky-400 tabular-nums">82</span>
+              </div>
+              <input id="diastolic" type="range" min="75" max="95" step="1" value="82" class="w-full" />
+              <p id="warnDiastolic" class="hidden text-[10px] text-amber-600 dark:text-amber-300 mt-0.5"></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Results & Charts -->
+      <section class="lg:col-span-7 space-y-6">
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="glass bg-white/65 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700/60 rounded-2xl p-4">
+            <p class="text-xs text-slate-500 dark:text-slate-400">Prediksi Kualitas Tidur</p>
+            <p class="text-3xl font-bold mt-1 text-sky-600 dark:text-sky-400 tabular-nums"><span id="kpiSleep">--</span><span class="text-sm font-normal text-slate-400"> / 10</span></p>
+            <p id="deltaSleep" class="text-xs mt-1 text-slate-500">Rentang target dataset: 4–9</p>
+          </div>
+          <div class="glass bg-white/65 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700/60 rounded-2xl p-4">
+            <p class="text-xs text-slate-500 dark:text-slate-400">Indeks Kesiapan Fokus</p>
+            <p class="text-3xl font-bold mt-1 text-emerald-600 dark:text-emerald-400 tabular-nums"><span id="kpiFocus">--</span><span class="text-sm font-normal text-slate-400"> / 100</span></p>
+            <p id="deltaFocus" class="text-xs mt-1 text-slate-500">Heuristik non-klinis</p>
+          </div>
+          <div class="glass bg-white/65 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700/60 rounded-2xl p-4 flex flex-col justify-between">
+            <p class="text-xs text-slate-500 dark:text-slate-400">Kategori Kesiapan</p>
+            <p id="kpiCategory" class="text-xl font-bold mt-1">--</p>
+            <p id="modelInfo" class="text-xs mt-1 text-slate-500 truncate">Model: Simulasi lokal</p>
+          </div>
+        </div>
+
+        <!-- Charts Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="glass bg-white/65 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700/60 rounded-2xl p-4">
+            <h3 class="text-sm font-semibold mb-2">Gauge Kesiapan Fokus</h3>
+            <div id="gaugeChart" class="w-full h-44 flex items-center justify-center"></div>
+          </div>
+          <div class="glass bg-white/65 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700/60 rounded-2xl p-4">
+            <h3 class="text-sm font-semibold mb-2">Perbandingan Awal vs What-If</h3>
+            <div id="compareChart" class="w-full h-44 flex items-center justify-center"></div>
+          </div>
+        </div>
+
+        <div class="glass bg-white/65 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700/60 rounded-2xl p-4">
+          <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
+            <h3 class="text-sm font-semibold">Faktor Paling Berpengaruh (Feature Importance)</h3>
+            <span id="fiSourceBadge" class="text-[11px] text-slate-500 dark:text-slate-400">Top 8 fitur</span>
+          </div>
+          <div id="importanceChart" class="w-full h-64"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Model Comparison Section -->
+    <section class="glass bg-white/65 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700/60 rounded-2xl p-5 space-y-4 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-base font-semibold">Perbandingan Model &amp; Hasil Tuning</h2>
+          <p id="datasetMetaText" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            109 baris unik (87 latih / 22 uji, 0 overlap fitur) &bull; 5-fold CV pada data latih &bull; Seleksi berdasarkan CV MAE terendah
+          </p>
+        </div>
+        <div class="inline-flex rounded-xl bg-slate-200/70 dark:bg-slate-800/80 p-1 self-start text-xs font-medium">
+          <button id="tabTuned" type="button" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-sky-600 dark:text-sky-400 shadow-sm transition">
+            Hasil Tuned
+          </button>
+          <button id="tabBaseline" type="button" class="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">
+            Baseline vs Tuned
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table id="modelTable" class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead id="modelTableHead" class="border-b border-slate-300/70 dark:border-slate-700/70 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400"></thead>
+          <tbody id="modelTableBody" class="divide-y divide-slate-200/70 dark:divide-slate-800/80"></tbody>
+        </table>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px] text-slate-600 dark:text-slate-400 pt-1">
+        <p class="rounded-xl bg-slate-200/45 dark:bg-slate-800/45 px-3 py-2">
+          <strong class="text-slate-800 dark:text-slate-200">Catatan seleksi model:</strong>
+          Model aktif dipilih dari <em>CV MAE</em> data latih terendah (<span id="selectedModelSummary">CatBoost</span>), meski pada split uji 22 baris dan validasi berulang 5&times;5, <strong>Random Forest</strong> mencatat error lebih rendah dan R&sup2; lebih tinggi.
+        </p>
+        <p class="rounded-xl bg-slate-200/45 dark:bg-slate-800/45 px-3 py-2">
+          <strong class="text-slate-800 dark:text-slate-200">Keterbatasan metodologi:</strong>
+          Dataset bersifat sintetis dan kecil (109 baris unik dari 374 baris mentah). Skor validasi berulang 5&times;5 sedikit optimistis karena tuning memakai data latih yang ikut tercakup. Indeks Kesiapan Fokus adalah heuristik non-klinis.
+        </p>
+      </div>
+    </section>
+
+    <footer class="text-center text-[11px] text-slate-500 dark:text-slate-500 pb-2">
+      Lelap &mdash; Bukan alat diagnosis klinis. Model ML memprediksi <code>Quality of Sleep</code> (dataset Kaggle, rentang target 4–9); Indeks Kesiapan Fokus dihitung secara aturan (<em>rule-based</em>).
+    </footer>
+  </div>
+
+  <script>
+    const API_BASE = window.location.protocol.startsWith('http') ? '' : 'http://127.0.0.1:5000';
+
+    const FALLBACK_META = {
+  "dataset_file": "Sleep_health_and_lifestyle_dataset.csv",
+  "rows_after_cleaning": 109,
+  "n_train": 87,
+  "n_test": 22,
+  "feature_columns": [
+    "Gender",
+    "Age",
+    "Occupation",
+    "Sleep Duration",
+    "Physical Activity Level",
+    "Stress Level",
+    "BMI Category",
+    "Heart Rate",
+    "Daily Steps",
+    "Systolic",
+    "Diastolic"
+  ],
+  "best_model": {
+    "model": "CatBoost",
+    "search": "RandomizedSearchCV",
+    "cv_mae": 0.1832,
+    "test_mae": 0.2213,
+    "test_rmse": 0.4585,
+    "test_r2": 0.76,
+    "best_params": {
+      "depth": 3,
+      "iterations": 300,
+      "l2_leaf_reg": 0.5,
+      "learning_rate": 0.086894
+    },
+    "repeated_cv": {
+      "mae_mean": 0.2035,
+      "mae_std": 0.0741,
+      "r2_mean": 0.8812,
+      "r2_std": 0.0646
+    },
+    "baseline": {
+      "cv_mae": 0.219,
+      "test_mae": 0.1906,
+      "test_rmse": 0.3633,
+      "test_r2": 0.8494
+    },
+    "seconds": 11.2
+  },
+  "all_models": [
+    {
+      "model": "CatBoost",
+      "search": "RandomizedSearchCV",
+      "cv_mae": 0.1832,
+      "test_mae": 0.2213,
+      "test_rmse": 0.4585,
+      "test_r2": 0.76,
+      "best_params": {
+        "depth": 3,
+        "iterations": 300,
+        "l2_leaf_reg": 0.5,
+        "learning_rate": 0.086894
+      },
+      "repeated_cv": {
+        "mae_mean": 0.2035,
+        "mae_std": 0.0741,
+        "r2_mean": 0.8812,
+        "r2_std": 0.0646
+      },
+      "baseline": {
+        "cv_mae": 0.219,
+        "test_mae": 0.1906,
+        "test_rmse": 0.3633,
+        "test_r2": 0.8494
+      },
+      "seconds": 11.2
+    },
+    {
+      "model": "Random Forest",
+      "search": "RandomizedSearchCV",
+      "cv_mae": 0.1959,
+      "test_mae": 0.1391,
+      "test_rmse": 0.3208,
+      "test_r2": 0.8825,
+      "best_params": {
+        "n_estimators": 100,
+        "min_samples_leaf": 1,
+        "max_features": 1.0,
+        "max_depth": 12
+      },
+      "repeated_cv": {
+        "mae_mean": 0.1976,
+        "mae_std": 0.0795,
+        "r2_mean": 0.8991,
+        "r2_std": 0.06
+      },
+      "baseline": {
+        "cv_mae": 0.1974,
+        "test_mae": 0.14,
+        "test_rmse": 0.3237,
+        "test_r2": 0.8804
+      },
+      "seconds": 31.1
+    },
+    {
+      "model": "Ridge Regression",
+      "search": "GridSearchCV",
+      "cv_mae": 0.308,
+      "test_mae": 0.3064,
+      "test_rmse": 0.4306,
+      "test_r2": 0.7884,
+      "best_params": {
+        "alpha": 0.5
+      },
+      "repeated_cv": {
+        "mae_mean": 0.2969,
+        "mae_std": 0.0803,
+        "r2_mean": 0.8701,
+        "r2_std": 0.0569
+      },
+      "baseline": {
+        "cv_mae": 0.3087,
+        "test_mae": 0.2928,
+        "test_rmse": 0.3992,
+        "test_r2": 0.8181
+      },
+      "seconds": 0.8
+    }
+  ],
+  "feature_importance": [
+    {
+      "feature": "Stress Level",
+      "importance": 37.04
+    },
+    {
+      "feature": "Sleep Duration",
+      "importance": 35.95
+    },
+    {
+      "feature": "Age",
+      "importance": 6.22
+    },
+    {
+      "feature": "Heart Rate",
+      "importance": 5.6
+    },
+    {
+      "feature": "Physical Activity Level",
+      "importance": 4.8
+    },
+    {
+      "feature": "Daily Steps",
+      "importance": 3.46
+    },
+    {
+      "feature": "Diastolic",
+      "importance": 2.37
+    },
+    {
+      "feature": "Occupation_Accountant",
+      "importance": 1.81
+    },
+    {
+      "feature": "Systolic",
+      "importance": 0.7
+    },
+    {
+      "feature": "BMI Category_Obese",
+      "importance": 0.49
+    }
+  ]
+};
+
+    const FIELD_SPECS = {
+  "sleepDuration": {
+    "col": "Sleep Duration",
+    "label": "Durasi Tidur (jam)",
+    "min": 5.8,
+    "max": 8.5,
+    "trainMin": 5.8,
+    "trainMax": 8.5,
+    "extMin": 4.0,
+    "extMax": 10.0,
+    "step": 0.1,
+    "default": 6.8
+  },
+  "stress": {
+    "col": "Stress Level",
+    "label": "Level Stres (1\u201310)",
+    "min": 3,
+    "max": 8,
+    "trainMin": 3,
+    "trainMax": 8,
+    "extMin": 1,
+    "extMax": 10,
+    "step": 1,
+    "default": 6
+  },
+  "activity": {
+    "col": "Physical Activity Level",
+    "label": "Aktivitas Fisik (menit/hari)",
+    "min": 30,
+    "max": 90,
+    "trainMin": 30,
+    "trainMax": 90,
+    "extMin": 0,
+    "extMax": 120,
+    "step": 5,
+    "default": 45
+  },
+  "steps": {
+    "col": "Daily Steps",
+    "label": "Langkah Harian",
+    "min": 3000,
+    "max": 10000,
+    "trainMin": 3000,
+    "trainMax": 10000,
+    "extMin": 1000,
+    "extMax": 15000,
+    "step": 100,
+    "default": 6000
+  },
+  "age": {
+    "col": "Age",
+    "label": "Usia (tahun)",
+    "min": 27,
+    "max": 59,
+    "trainMin": 28,
+    "trainMax": 59,
+    "extMin": 18,
+    "extMax": 65,
+    "step": 1,
+    "default": 35
+  },
+  "heartRate": {
+    "col": "Heart Rate",
+    "label": "Detak Jantung (bpm)",
+    "min": 65,
+    "max": 86,
+    "trainMin": 65,
+    "trainMax": 86,
+    "extMin": 55,
+    "extMax": 100,
+    "step": 1,
+    "default": 72
+  },
+  "systolic": {
+    "col": "Systolic",
+    "label": "Systolic (mmHg)",
+    "min": 115,
+    "max": 142,
+    "trainMin": 115,
+    "trainMax": 140,
+    "extMin": 95,
+    "extMax": 160,
+    "step": 1,
+    "default": 125
+  },
+  "diastolic": {
+    "col": "Diastolic",
+    "label": "Diastolic (mmHg)",
+    "min": 75,
+    "max": 95,
+    "trainMin": 75,
+    "trainMax": 95,
+    "extMin": 60,
+    "extMax": 105,
+    "step": 1,
+    "default": 82
+  }
+};
+
+    const OCC_META = {
+  "Accountant": {
+    "total": 10,
+    "train": 9
+  },
+  "Doctor": {
+    "total": 21,
+    "train": 16
+  },
+  "Engineer": {
+    "total": 19,
+    "train": 16
+  },
+  "Lawyer": {
+    "total": 12,
+    "train": 10
+  },
+  "Manager": {
+    "total": 1,
+    "train": 0
+  },
+  "Nurse": {
+    "total": 21,
+    "train": 18
+  },
+  "Sales Representative": {
+    "total": 1,
+    "train": 1
+  },
+  "Salesperson": {
+    "total": 7,
+    "train": 5
+  },
+  "Scientist": {
+    "total": 2,
+    "train": 2
+  },
+  "Software Engineer": {
+    "total": 3,
+    "train": 1
+  },
+  "Teacher": {
+    "total": 12,
+    "train": 9
+  }
+};
+
+    let apiActive = false;
+    let baselineResult = null;
+    let lastResult = null;
+    let currentMeta = FALLBACK_META;
+    let activeTableTab = 'tuned';
+    let requestSeq = 0;
+
+    const sliderValueMap = {
+      sleepDuration: 'valSleepDuration',
+      stress: 'valStress',
+      activity: 'valActivity',
+      steps: 'valSteps',
+      age: 'valAge',
+      heartRate: 'valHeartRate',
+      systolic: 'valSystolic',
+      diastolic: 'valDiastolic'
+    };
+
+    const sliderWarnMap = {
+      sleepDuration: 'warnSleepDuration',
+      stress: 'warnStress',
+      activity: 'warnActivity',
+      steps: 'warnSteps',
+      age: 'warnAge',
+      heartRate: 'warnHeartRate',
+      systolic: 'warnSystolic',
+      diastolic: 'warnDiastolic'
+    };
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatParams(params) {
+      if (!params || typeof params !== 'object') return '-';
+      return Object.entries(params)
+        .map(([k, v]) => {
+          const valStr = typeof v === 'number' && !Number.isInteger(v) ? Number(v.toFixed(4)) : v;
+          return `<span class="inline-block rounded bg-slate-200/75 dark:bg-slate-800 px-1.5 py-0.5 mr-1 mb-1 font-mono text-[10px]">${escapeHtml(k)}=${escapeHtml(valStr)}</span>`;
+        })
+        .join('');
+    }
+
+    function getProfile() {
+      return {
+        Gender: document.getElementById('gender').value,
+        Age: Number(document.getElementById('age').value),
+        Occupation: document.getElementById('occupation').value,
+        'Sleep Duration': Number(document.getElementById('sleepDuration').value),
+        'Physical Activity Level': Number(document.getElementById('activity').value),
+        'Stress Level': Number(document.getElementById('stress').value),
+        'BMI Category': document.getElementById('bmi').value,
+        'Heart Rate': Number(document.getElementById('heartRate').value),
+        'Daily Steps': Number(document.getElementById('steps').value),
+        Systolic: Number(document.getElementById('systolic').value),
+        Diastolic: Number(document.getElementById('diastolic').value)
+      };
+    }
+
+    function applyRangeMode(locked) {
+      const hint = document.getElementById('rangeModeHint');
+      hint.textContent = locked
+        ? 'Slider dikunci ke rentang asli dataset (n=109).'
+        : 'Ekstrapolasi diizinkan: model berbasis pohon cenderung datar di luar rentang latih.';
+
+      Object.entries(FIELD_SPECS).forEach(([id, spec]) => {
+        const el = document.getElementById(id);
+        el.min = locked ? spec.min : spec.extMin;
+        el.max = locked ? spec.max : spec.extMax;
+        el.step = spec.step;
+        const curr = Number(el.value);
+        if (locked) {
+          const clamped = Math.max(spec.min, Math.min(spec.max, curr));
+          el.value = clamped;
+          document.getElementById(sliderValueMap[id]).textContent = clamped;
+        }
+      });
+      validateRanges();
+    }
+
+    function validateRanges() {
+      const warnings = [];
+
+      Object.entries(FIELD_SPECS).forEach(([id, spec]) => {
+        const el = document.getElementById(id);
+        const val = Number(el.value);
+        const warnEl = document.getElementById(sliderWarnMap[id]);
+        el.classList.remove('out-of-range');
+        warnEl.classList.add('hidden');
+        warnEl.textContent = '';
+
+        if (val < spec.min || val > spec.max) {
+          el.classList.add('out-of-range');
+          const msg = `Di luar data (${spec.min}–${spec.max})`;
+          warnEl.textContent = msg;
+          warnEl.classList.remove('hidden');
+          warnings.push(`${spec.label}: ${val} berada di luar rentang dataset (${spec.min}–${spec.max}).`);
+        } else if (val < spec.trainMin || val > spec.trainMax) {
+          const msg = `Di tepi data uji (latih: ${spec.trainMin}–${spec.trainMax})`;
+          warnEl.textContent = msg;
+          warnEl.classList.remove('hidden');
+          warnings.push(`${spec.label}: ${val} berada di luar rentang 87 baris data latih (${spec.trainMin}–${spec.trainMax}), hanya muncul di data uji.`);
+        }
+      });
+
+      const sys = Number(document.getElementById('systolic').value);
+      const dia = Number(document.getElementById('diastolic').value);
+      if (dia >= sys) {
+        warnings.push(`Tekanan darah tidak lazim: Diastolic (${dia}) ≥ Systolic (${sys}).`);
+      }
+
+      const occ = document.getElementById('occupation').value;
+      const occInfo = OCC_META[occ];
+      const occHint = document.getElementById('occHint');
+      if (occInfo) {
+        if (occInfo.train === 0) {
+          occHint.className = 'text-[11px] text-amber-600 dark:text-amber-300 mt-1';
+          occHint.textContent = `Perhatian: "${occ}" tidak ada di 87 baris data latih (hanya ${occInfo.total} baris di data uji). Encoder memperlakukannya sebagai kategori tak dikenal.`;
+          warnings.push(`Occupation "${occ}" tidak pernah dilihat saat training (n latih = 0); hasil prediksi tidak mempelajari efek khusus profesi ini.`);
+        } else if (occInfo.train <= 2) {
+          occHint.className = 'text-[11px] text-amber-600 dark:text-amber-300 mt-1';
+          occHint.textContent = `Sampel sangat kecil: "${occ}" hanya ${occInfo.train} baris di data latih (${occInfo.total} total).`;
+        } else {
+          occHint.className = 'text-[11px] text-slate-500 dark:text-slate-400 mt-1';
+          occHint.textContent = `Jumlah sampel "${occ}": ${occInfo.train} baris di data latih (${occInfo.total} total).`;
+        }
+      }
+
+      const box = document.getElementById('rangeWarningBox');
+      const list = document.getElementById('rangeWarningList');
+      if (warnings.length > 0) {
+        list.innerHTML = warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('');
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+        list.innerHTML = '';
+      }
+    }
+
+    function simulateLocal(p) {
+      const tidur = Math.max(1, Math.min(10,
+        4.2 + (p['Sleep Duration'] - 5) * 0.95 - (p['Stress Level'] - 5) * 0.36 +
+        (p['Physical Activity Level'] - 30) * 0.015 + (p['Daily Steps'] - 5000) * 0.00012
+      ));
+      const skorDurasi = Math.max(0, Math.min(100, (p['Sleep Duration'] / 8) * 100));
+      const skorStres = Math.max(0, Math.min(100, ((10 - p['Stress Level']) / 9) * 100));
+      const skorAktivitas = Math.max(0, Math.min(100, (p['Physical Activity Level'] / 60) * 100));
+      const fokus = 0.45 * (tidur * 10) + 0.25 * skorDurasi + 0.20 * skorStres + 0.10 * skorAktivitas;
+      const kategori = fokus >= 80 ? 'Optimal' : fokus >= 60 ? 'Cukup' : 'Perlu Pemulihan';
+      return {
+        prediksi_kualitas_tidur: Number(tidur.toFixed(2)),
+        indeks_kesiapan_fokus: Number(fokus.toFixed(1)),
+        kategori_kesiapan: kategori
+      };
+    }
+
+    function renderGauge(value) {
+      const el = d3.select('#gaugeChart');
+      el.selectAll('*').remove();
+      const w = 220, h = 150, r = 72;
+      const svg = el.append('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('class', 'w-full h-full');
+      const g = svg.append('g').attr('transform', `translate(${w/2}, ${h - 24})`);
+      const arcBg = d3.arc().innerRadius(r - 16).outerRadius(r).startAngle(-Math.PI/2).endAngle(Math.PI/2);
+      const endAngle = -Math.PI/2 + (Math.max(0, Math.min(100, value)) / 100) * Math.PI;
+      const arcVal = d3.arc().innerRadius(r - 16).outerRadius(r).startAngle(-Math.PI/2).endAngle(endAngle);
+      const color = value >= 80 ? '#10b981' : value >= 60 ? '#0ea5e9' : '#f59e0b';
+      g.append('path').attr('d', arcBg).attr('fill', 'currentColor').attr('opacity', 0.12);
+      g.append('path').attr('d', arcVal).attr('fill', color);
+      g.append('text').attr('y', -18).attr('text-anchor', 'middle').attr('fill', 'currentColor').attr('font-size', 28).attr('font-weight', 700).text(value.toFixed(1));
+      g.append('text').attr('y', 2).attr('text-anchor', 'middle').attr('fill', 'currentColor').attr('opacity', 0.6).attr('font-size', 11).text('Indeks Fokus');
+    }
+
+    function renderCompare(base, curr) {
+      const el = d3.select('#compareChart');
+      el.selectAll('*').remove();
+      const data = [
+        { label: 'Awal', val: base ? base.indeks_kesiapan_fokus : curr.indeks_kesiapan_fokus, color: '#64748b' },
+        { label: 'What-If', val: curr.indeks_kesiapan_fokus, color: '#0ea5e9' }
+      ];
+      const w = 240, h = 155, m = { top: 20, right: 20, bottom: 28, left: 32 };
+      const svg = el.append('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('class', 'w-full h-full');
+      const x = d3.scaleBand().domain(data.map(d => d.label)).range([m.left, w - m.right]).padding(0.45);
+      const y = d3.scaleLinear().domain([0, 100]).range([h - m.bottom, m.top]);
+      svg.selectAll('rect').data(data).join('rect')
+        .attr('x', d => x(d.label)).attr('y', d => y(d.val))
+        .attr('width', x.bandwidth()).attr('height', d => h - m.bottom - y(d.val))
+        .attr('rx', 6).attr('fill', d => d.color);
+      svg.selectAll('text.val').data(data).join('text')
+        .attr('x', d => x(d.label) + x.bandwidth()/2).attr('y', d => y(d.val) - 5)
+        .attr('text-anchor', 'middle').attr('fill', 'currentColor').attr('font-size', 11).attr('font-weight', 600)
+        .text(d => d.val.toFixed(1));
+      svg.selectAll('text.lbl').data(data).join('text')
+        .attr('x', d => x(d.label) + x.bandwidth()/2).attr('y', h - 8)
+        .attr('text-anchor', 'middle').attr('fill', 'currentColor').attr('opacity', 0.7).attr('font-size', 11)
+        .text(d => d.label);
+    }
+
+    function renderImportance(items) {
+      const el = d3.select('#importanceChart');
+      el.selectAll('*').remove();
+      const top = (items || []).slice(0, 8);
+      if (!top.length) return;
+      const w = 540, h = 240, m = { top: 8, right: 48, bottom: 12, left: 165 };
+      const svg = el.append('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('class', 'w-full h-full');
+      const x = d3.scaleLinear().domain([0, d3.max(top, d => d.importance) || 10]).range([m.left, w - m.right]);
+      const y = d3.scaleBand().domain(top.map(d => d.feature)).range([m.top, h - m.bottom]).padding(0.28);
+      svg.selectAll('rect').data(top).join('rect')
+        .attr('x', m.left).attr('y', d => y(d.feature))
+        .attr('width', d => Math.max(2, x(d.importance) - m.left)).attr('height', y.bandwidth())
+        .attr('rx', 5).attr('fill', '#0ea5e9').attr('opacity', 0.85);
+      svg.selectAll('text.lbl').data(top).join('text')
+        .attr('x', m.left - 8).attr('y', d => y(d.feature) + y.bandwidth()/2 + 4)
+        .attr('text-anchor', 'end').attr('fill', 'currentColor').attr('font-size', 11)
+        .text(d => d.feature);
+      svg.selectAll('text.val').data(top).join('text')
+        .attr('x', d => x(d.importance) + 6).attr('y', d => y(d.feature) + y.bandwidth()/2 + 4)
+        .attr('fill', 'currentColor').attr('opacity', 0.78).attr('font-size', 11)
+        .text(d => `${Number(d.importance).toFixed(1)}%`);
+    }
+
+    function renderModelTable(metaObj) {
+      const models = metaObj?.all_models || [];
+      if (!models.length) return;
+
+      const bestName = metaObj?.best_model?.model || models[0].model;
+      const bestTestR2 = Math.max(...models.map(m => m.test_r2));
+      const bestTestMae = Math.min(...models.map(m => m.test_mae));
+
+      document.getElementById('selectedModelSummary').textContent = bestName;
+      if (metaObj?.rows_after_cleaning) {
+        const rows = metaObj.rows_after_cleaning;
+        const nTrain = metaObj.n_train ?? Math.round(rows * 0.8);
+        const nTest = metaObj.n_test ?? (rows - nTrain);
+        document.getElementById('datasetMetaText').innerHTML =
+          `${rows} baris unik (${nTrain} latih / ${nTest} uji, 0 overlap fitur) &bull; 5-fold CV pada data latih &bull; Sumber: ${apiActive ? 'API Flask (model_metadata.json)' : 'Snapshot model_metadata.json'}`;
+      }
+
+      const thead = document.getElementById('modelTableHead');
+      const tbody = document.getElementById('modelTableBody');
+
+      if (activeTableTab === 'tuned') {
+        thead.innerHTML = `
+          <tr>
+            <th class="py-2.5 pr-3 font-semibold">Model</th>
+            <th class="py-2.5 px-2 font-semibold text-right">CV MAE</th>
+            <th class="py-2.5 px-2 font-semibold text-right">Test MAE</th>
+            <th class="py-2.5 px-2 font-semibold text-right">Test RMSE</th>
+            <th class="py-2.5 px-2 font-semibold text-right">Test R&sup2;</th>
+            <th class="py-2.5 px-2 font-semibold text-right">R&sup2; 5&times;5 CV</th>
+            <th class="py-2.5 px-2 font-semibold">Parameter Terbaik</th>
+            <th class="py-2.5 pl-2 font-semibold text-right">Durasi</th>
+          </tr>
+        `;
+        tbody.innerHTML = models.map(m => {
+          const isBestCv = m.model === bestName;
+          const isBestTest = m.test_r2 === bestTestR2 && m.test_mae === bestTestMae;
+          const rep = m.repeated_cv;
+          const repStr = rep ? `${Number(rep.r2_mean).toFixed(3)} &plusmn; ${Number(rep.r2_std).toFixed(3)}` : '-';
+          return `
+            <tr class="${isBestCv ? 'bg-sky-500/10 dark:bg-sky-500/10' : ''} hover:bg-slate-200/35 dark:hover:bg-slate-800/40 transition-colors align-top">
+              <td class="py-3 pr-3">
+                <div class="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 flex-wrap">
+                  <span>${escapeHtml(m.model)}</span>
+                  ${isBestCv ? '<span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-sky-500/20 text-sky-700 dark:text-sky-300 border border-sky-500/30">Model Aktif</span>' : ''}
+                  ${isBestTest && !isBestCv ? '<span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">Terbaik Uji</span>' : ''}
+                </div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(m.search || '-')}</div>
+              </td>
+              <td class="py-3 px-2 text-right tabular-nums font-medium ${isBestCv ? 'text-sky-600 dark:text-sky-400' : ''}">${Number(m.cv_mae).toFixed(4)}</td>
+              <td class="py-3 px-2 text-right tabular-nums ${m.test_mae === bestTestMae ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : ''}">${Number(m.test_mae).toFixed(4)}</td>
+              <td class="py-3 px-2 text-right tabular-nums">${Number(m.test_rmse).toFixed(4)}</td>
+              <td class="py-3 px-2 text-right tabular-nums ${m.test_r2 === bestTestR2 ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : ''}">${Number(m.test_r2).toFixed(4)}</td>
+              <td class="py-3 px-2 text-right tabular-nums whitespace-nowrap">${repStr}</td>
+              <td class="py-3 px-2 max-w-xs leading-relaxed">${formatParams(m.best_params)}</td>
+              <td class="py-3 pl-2 text-right tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">${m.seconds != null ? `${Number(m.seconds).toFixed(1)} dtk` : '-'}</td>
+            </tr>
+          `;
+        }).join('');
+      } else {
+        thead.innerHTML = `
+          <tr>
+            <th class="py-2.5 pr-3 font-semibold">Model</th>
+            <th class="py-2.5 px-2 font-semibold text-right">CV MAE Base</th>
+            <th class="py-2.5 px-2 font-semibold text-right">CV MAE Tuned</th>
+            <th class="py-2.5 px-2 font-semibold text-right">&Delta; CV MAE</th>
+            <th class="py-2.5 px-2 font-semibold text-right">Test R&sup2; Base</th>
+            <th class="py-2.5 px-2 font-semibold text-right">Test R&sup2; Tuned</th>
+            <th class="py-2.5 pl-2 font-semibold text-right">&Delta; Test R&sup2;</th>
+          </tr>
+        `;
+        tbody.innerHTML = models.map(m => {
+          const b = m.baseline || {};
+          const dCv = m.cv_mae - (b.cv_mae ?? m.cv_mae);
+          const dR2 = m.test_r2 - (b.test_r2 ?? m.test_r2);
+          const cvImproved = dCv < 0;
+          const r2Improved = dR2 > 0;
+          return `
+            <tr class="hover:bg-slate-200/35 dark:hover:bg-slate-800/40 transition-colors">
+              <td class="py-3 pr-3 font-semibold text-slate-900 dark:text-slate-100">
+                ${escapeHtml(m.model)}
+                <div class="text-[11px] font-normal text-slate-500 dark:text-slate-400">${escapeHtml(m.search || '-')}</div>
+              </td>
+              <td class="py-3 px-2 text-right tabular-nums text-slate-500 dark:text-slate-400">${b.cv_mae != null ? Number(b.cv_mae).toFixed(4) : '-'}</td>
+              <td class="py-3 px-2 text-right tabular-nums font-medium">${Number(m.cv_mae).toFixed(4)}</td>
+              <td class="py-3 px-2 text-right tabular-nums font-medium ${cvImproved ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}">${dCv > 0 ? '+' : ''}${dCv.toFixed(4)}</td>
+              <td class="py-3 px-2 text-right tabular-nums text-slate-500 dark:text-slate-400">${b.test_r2 != null ? Number(b.test_r2).toFixed(4) : '-'}</td>
+              <td class="py-3 px-2 text-right tabular-nums font-medium">${Number(m.test_r2).toFixed(4)}</td>
+              <td class="py-3 pl-2 text-right tabular-nums font-medium ${r2Improved ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}">${dR2 > 0 ? '+' : ''}${dR2.toFixed(4)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    async function updatePrediction() {
+      const seq = ++requestSeq;
+      const profile = getProfile();
+      let res;
+      if (apiActive) {
+        try {
+          const r = await fetch(`${API_BASE}/api/predict`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(profile)
+          });
+          if (!r.ok) throw new Error('API error');
+          res = await r.json();
+        } catch {
+          res = simulateLocal(profile);
+        }
+      } else {
+        res = simulateLocal(profile);
+      }
+
+      if (seq !== requestSeq) return;
+      lastResult = res;
+
+      document.getElementById('kpiSleep').textContent = res.prediksi_kualitas_tidur.toFixed(2);
+      document.getElementById('kpiFocus').textContent = res.indeks_kesiapan_fokus.toFixed(1);
+      document.getElementById('kpiCategory').textContent = res.kategori_kesiapan;
+
+      if (baselineResult) {
+        const ds = res.prediksi_kualitas_tidur - baselineResult.prediksi_kualitas_tidur;
+        const df = res.indeks_kesiapan_fokus - baselineResult.indeks_kesiapan_fokus;
+        document.getElementById('deltaSleep').textContent = `${ds >= 0 ? '+' : ''}${ds.toFixed(2)} vs kondisi awal`;
+        document.getElementById('deltaFocus').textContent = `${df >= 0 ? '+' : ''}${df.toFixed(1)} vs kondisi awal`;
+      } else {
+        document.getElementById('deltaSleep').textContent = 'Rentang target dataset: 4–9';
+        document.getElementById('deltaFocus').textContent = 'Heuristik non-klinis';
+      }
+
+      renderGauge(res.indeks_kesiapan_fokus);
+      renderCompare(baselineResult, res);
+    }
+
+    async function checkBackend() {
+      try {
+        const r = await fetch(`${API_BASE}/api/health`);
+        const data = await r.json();
+        if (data.status === 'ok' && data.model_loaded) {
+          apiActive = true;
+          document.getElementById('statusBadge').className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30';
+          document.getElementById('statusDot').className = 'h-2 w-2 rounded-full bg-emerald-500';
+          document.getElementById('statusText').textContent = 'API & Model Aktif';
+          if (data.best_model) {
+            document.getElementById('modelInfo').textContent = `Model: ${data.best_model.model} (CV MAE ${Number(data.best_model.cv_mae).toFixed(4)})`;
+          }
+          const fi = await fetch(`${API_BASE}/api/feature-importance`);
+          if (fi.ok) {
+            const fiJson = await fi.json();
+            currentMeta = {
+              ...FALLBACK_META,
+              rows_after_cleaning: data.rows_after_cleaning ?? FALLBACK_META.rows_after_cleaning,
+              best_model: fiJson.best_model || FALLBACK_META.best_model,
+              all_models: fiJson.all_models?.length ? fiJson.all_models : FALLBACK_META.all_models,
+              feature_importance: fiJson.feature_importance?.length ? fiJson.feature_importance : FALLBACK_META.feature_importance
+            };
+          }
+          document.getElementById('fiSourceBadge').textContent = 'Top 8 fitur (API Flask)';
+        }
+      } catch {
+        apiActive = false;
+        document.getElementById('fiSourceBadge').textContent = 'Top 8 fitur (snapshot metadata)';
+      }
+      renderImportance(currentMeta.feature_importance);
+      renderModelTable(currentMeta);
+      await updatePrediction();
+    }
+
+    Object.entries(sliderValueMap).forEach(([inputId, valId]) => {
+      const inp = document.getElementById(inputId);
+      inp.addEventListener('input', () => {
+        document.getElementById(valId).textContent = inp.value;
+        validateRanges();
+        updatePrediction();
+      });
+    });
+
+    ['gender', 'bmi', 'occupation'].forEach(id => {
+      document.getElementById(id).addEventListener('change', () => {
+        validateRanges();
+        updatePrediction();
+      });
+    });
+
+    document.getElementById('lockRangeToggle').addEventListener('change', (e) => {
+      applyRangeMode(e.target.checked);
+      updatePrediction();
+    });
+
+    document.getElementById('lockBaselineBtn').addEventListener('click', () => {
+      if (!lastResult) return;
+      baselineResult = {
+        prediksi_kualitas_tidur: lastResult.prediksi_kualitas_tidur,
+        indeks_kesiapan_fokus: lastResult.indeks_kesiapan_fokus
+      };
+      document.getElementById('resetBaselineBtn').classList.remove('hidden');
+      updatePrediction();
+    });
+
+    document.getElementById('resetBaselineBtn').addEventListener('click', () => {
+      baselineResult = null;
+      document.getElementById('resetBaselineBtn').classList.add('hidden');
+      updatePrediction();
+    });
+
+    function setTableTab(tab) {
+      activeTableTab = tab;
+      const tunedBtn = document.getElementById('tabTuned');
+      const baseBtn = document.getElementById('tabBaseline');
+      const activeCls = 'px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-sky-600 dark:text-sky-400 shadow-sm transition';
+      const idleCls = 'px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition';
+      tunedBtn.className = tab === 'tuned' ? activeCls : idleCls;
+      baseBtn.className = tab === 'baseline' ? activeCls : idleCls;
+      renderModelTable(currentMeta);
+    }
+
+    document.getElementById('tabTuned').addEventListener('click', () => setTableTab('tuned'));
+    document.getElementById('tabBaseline').addEventListener('click', () => setTableTab('baseline'));
+
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle('dark');
+      document.getElementById('themeToggle').textContent = isDark ? 'Mode Terang' : 'Mode Gelap';
+    });
+
+    applyRangeMode(true);
+    checkBackend();
+  </script>
+</body>
+</html>

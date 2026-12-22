@@ -1,0 +1,168 @@
+{
+  "dataset_file": "Sleep_health_and_lifestyle_dataset.csv",
+  "rows_after_cleaning": 109,
+  "n_train": 87,
+  "n_test": 22,
+  "feature_columns": [
+    "Gender",
+    "Age",
+    "Occupation",
+    "Sleep Duration",
+    "Physical Activity Level",
+    "Stress Level",
+    "BMI Category",
+    "Heart Rate",
+    "Daily Steps",
+    "Systolic",
+    "Diastolic"
+  ],
+  "best_model": {
+    "model": "CatBoost",
+    "search": "RandomizedSearchCV",
+    "cv_mae": 0.1832,
+    "test_mae": 0.2213,
+    "test_rmse": 0.4585,
+    "test_r2": 0.76,
+    "best_params": {
+      "depth": 3,
+      "iterations": 300,
+      "l2_leaf_reg": 0.5,
+      "learning_rate": 0.086894
+    },
+    "repeated_cv": {
+      "mae_mean": 0.2035,
+      "mae_std": 0.0741,
+      "r2_mean": 0.8812,
+      "r2_std": 0.0646
+    },
+    "baseline": {
+      "cv_mae": 0.219,
+      "test_mae": 0.1906,
+      "test_rmse": 0.3633,
+      "test_r2": 0.8494
+    },
+    "seconds": 49.0
+  },
+  "all_models": [
+    {
+      "model": "CatBoost",
+      "search": "RandomizedSearchCV",
+      "cv_mae": 0.1832,
+      "test_mae": 0.2213,
+      "test_rmse": 0.4585,
+      "test_r2": 0.76,
+      "best_params": {
+        "depth": 3,
+        "iterations": 300,
+        "l2_leaf_reg": 0.5,
+        "learning_rate": 0.086894
+      },
+      "repeated_cv": {
+        "mae_mean": 0.2035,
+        "mae_std": 0.0741,
+        "r2_mean": 0.8812,
+        "r2_std": 0.0646
+      },
+      "baseline": {
+        "cv_mae": 0.219,
+        "test_mae": 0.1906,
+        "test_rmse": 0.3633,
+        "test_r2": 0.8494
+      },
+      "seconds": 49.0
+    },
+    {
+      "model": "Random Forest",
+      "search": "RandomizedSearchCV",
+      "cv_mae": 0.1959,
+      "test_mae": 0.1391,
+      "test_rmse": 0.3208,
+      "test_r2": 0.8825,
+      "best_params": {
+        "n_estimators": 100,
+        "min_samples_leaf": 1,
+        "max_features": 1.0,
+        "max_depth": 12
+      },
+      "repeated_cv": {
+        "mae_mean": 0.1976,
+        "mae_std": 0.0795,
+        "r2_mean": 0.8991,
+        "r2_std": 0.06
+      },
+      "baseline": {
+        "cv_mae": 0.1974,
+        "test_mae": 0.14,
+        "test_rmse": 0.3237,
+        "test_r2": 0.8804
+      },
+      "seconds": 62.5
+    },
+    {
+      "model": "Ridge Regression",
+      "search": "GridSearchCV",
+      "cv_mae": 0.308,
+      "test_mae": 0.3064,
+      "test_rmse": 0.4306,
+      "test_r2": 0.7884,
+      "best_params": {
+        "alpha": 0.5
+      },
+      "repeated_cv": {
+        "mae_mean": 0.2969,
+        "mae_std": 0.0803,
+        "r2_mean": 0.8701,
+        "r2_std": 0.0569
+      },
+      "baseline": {
+        "cv_mae": 0.3087,
+        "test_mae": 0.2928,
+        "test_rmse": 0.3992,
+        "test_r2": 0.8181
+      },
+      "seconds": 1.5
+    }
+  ],
+  "feature_importance": [
+    {
+      "feature": "Stress Level",
+      "importance": 37.04
+    },
+    {
+      "feature": "Sleep Duration",
+      "importance": 35.95
+    },
+    {
+      "feature": "Age",
+      "importance": 6.22
+    },
+    {
+      "feature": "Heart Rate",
+      "importance": 5.6
+    },
+    {
+      "feature": "Physical Activity Level",
+      "importance": 4.8
+    },
+    {
+      "feature": "Daily Steps",
+      "importance": 3.46
+    },
+    {
+      "feature": "Diastolic",
+      "importance": 2.37
+    },
+    {
+      "feature": "Occupation_Accountant",
+      "importance": 1.81
+    },
+    {
+      "feature": "Systolic",
+      "importance": 0.7
+    },
+    {
+      "feature": "BMI Category_Obese",
+      "importance": 0.49
+    }
+  ]
+}
