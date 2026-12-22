@@ -15,7 +15,7 @@ lelap/
 ├── .streamlit/config.toml  # Tema Streamlit
 ├── analysis/
 │   ├── eda.py              # EDA: distribusi, korelasi, temuan duplikat
-│   ├── make_figures.py     # Grafik hasil model + tabel hasil untuk laporan
+│   ├── make_figures.py     # Grafik hasil model, diagram (Gambar 5-11) + tabel hasil
 │   ├── figures/            # Hasil grafik (.png)
 │   ├── eda_summary.json    # Angka ringkasan EDA
 │   └── tabel_hasil.md      # Tabel perbandingan model
